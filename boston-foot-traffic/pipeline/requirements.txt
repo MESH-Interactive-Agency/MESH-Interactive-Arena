@@ -1,5 +1,6 @@
 numba
 numpy
+pandas
 pyarrow
 scipy
 shapely>=2

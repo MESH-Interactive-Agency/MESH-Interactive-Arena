@@ -16,7 +16,7 @@ _e=lambda k,d:float(os.environ.get(k,d))   # overrides used only by 3_sensitivit
 DECAY,LIMIT=_e('DECAY',350),1200.  # metres: typical errand walk and longest walk modelled
 W_TRANSIT,W_SHOPS,W_HOMES,W_JOBS=(_e(k,1) for k in('W_TRANSIT','W_SHOPS','W_HOMES','W_JOBS'))
 HEAVY,MODERATE=95,82              # percentile cut-offs for red / yellow
-WALK=dict(gl_stop=1000, bus_stop=45, home_trips=1.2, work_trips=.8, visit_chain=.5)
+WALK=dict(at_station=.5, home_trips=1.2, work_trips=.8, visit_chain=.5)
 log=lambda *a:print(f'[{time.time()-t0:4.0f}s]',*a,flush=True)
 def xy(g): return shapely.transform(g,lambda c:np.column_stack([(c[:,0]-LON0)*KX,(c[:,1]-LAT0)*KY]))
 def ll(g): return shapely.transform(g,lambda c:np.column_stack([c[:,0]/KX+LON0,c[:,1]/KY+LAT0]))
@@ -127,25 +127,22 @@ RES_SCALE=675000/res[inb].sum(); res*=RES_SCALE; log('resident scale to census t
 res*=W_HOMES; job*=W_JOBS; put(bp,res*WALK['home_trips'],prod); put(bp,job*WALK['work_trips'],prod); put(bp,res*.7+job,attr)
 
 # ---------------------------------------------------------------- transit
-inf=[r for r in load('infrastructure',['geometry','names','subtype','class']) if r['subtype']=='transit']; ig=shapely.centroid(geo(inf))
-rid={r['station']:r for r in csv.DictReader(open(f'{HERE}/stations.csv'))}; st={}; tram=[]; bus=[]
+inf=[r for r in load('infrastructure',['geometry','names','subtype','class']) if r['class'] in('subway_station','railway_station','railway_halt')]
+rid={r['station']:r for r in csv.DictReader(open(f'{HERE}/stations.csv'))}; st={}; lt={}
 CR={'Newmarket','Uphams Corner','Four Corners/Geneva','Talbot Avenue','Morton Street','Blue Hill Avenue','Fairmount','Readville','Hyde Park','Roslindale Village','Bellevue','Highland','West Roxbury','Lansdowne','Boston Landing','Endicott','Dedham Corporate Center','Belmont','Waverley','Chelsea'}
-for r,g in zip(inf,ig):
-    if not ZONE.contains(g): continue
-    if r['class']=='bus_stop': bus.append((g.x,g.y))
-    elif r['class'] in('subway_station','railway_station','railway_halt'):
-        n=nm(r)
-        if n in rid: st.setdefault(n,(g.x,g.y))
-        elif n and n not in CR: tram.append((n,g.x,g.y))
-        elif n: st.setdefault(n,(g.x,g.y))
-missing=[k for k in rid if k not in st]; log('stations placed',len(st),'trolley stops',len(tram),'bus stops',len(bus),'| outside area:',missing)
+for r,g in zip(inf,shapely.centroid(geo(inf))):
+    if ZONE.contains(g): (st if nm(r) in rid or nm(r) in CR else lt).setdefault(nm(r),(g.x,g.y))
+sr=list(csv.DictReader(open(f'{HERE}/stops.csv'))); sp=np.array([((float(r['lon'])-LON0)*KX,(float(r['lat'])-LAT0)*KY) for r in sr]); sw=np.array([float(r['riders']) for r in sr])
+k=shapely.contains(ZONE,shapely.points(sp)); sp,sw=sp[k],sw[k]
+# riders changing between bus and train at a station mostly never reach the street
+sw[cKDTree(np.array([st[n] for n in st if n in rid])).query(sp)[0]<150]*=WALK['at_station']
+missing=[k for k in rid if k not in st]; log('stations placed',len(st),'bus and trolley stops',len(sp),'riders',int(sw.sum()),'| outside area:',missing)
 def station(p,w):
     i=fi[KD.query_ball_point(p,130)] if len(KD.query_ball_point(p,130)) else fi[[KD.query(p)[1]]]   # spread over street exits
     prod[i]+=W_TRANSIT*w/len(i)
 for n,p in st.items():
     r=rid.get(n); station(p,2*float(r['weekday_entries'])+1.2*float(r['commuter_rail_boardings']) if r else 700)
-for n,x,y in tram: station((x,y),2*WALK['gl_stop'])
-if bus: put(np.array(bus),np.full(len(bus),2.*WALK['bus_stop']*W_TRANSIT),prod)
+put(sp,sw*W_TRANSIT,prod)
 log('daily walking trips modelled',int(prod.sum()))
 
 # ---------------------------------------------------------------- send trips along shortest walks
@@ -212,6 +209,11 @@ log(len(show),'Boston blocks; red',(pct[show]>=HEAVY).sum(),'yellow',((pct[show]
 hoodof=lambda p:next((n for n,g in hoods if g.contains(p)),'') or (min(hoods,key=lambda h:h[1].distance(p))[0])
 
 # ---------------------------------------------------------------- intersections
+if os.environ.get('NODES'):   # people passing every junction, for 4_check_counts.py
+    thr=np.bincount(np.r_[eu,ev],np.r_[F,F],N)/2; at=collections.defaultdict(set)
+    for i in range(len(E)):
+        if name[i]: at[eu[i]].add(name[i]); at[ev[i]].add(name[i])
+    json.dump([[round(P[n][0]/KX+LON0,6),round(P[n][1]/KY+LAT0,6),round(thr[n],1),sorted(v)] for n,v in at.items() if len(inc[n])>2],open(os.environ['NODES'],'w'))
 nd=collections.defaultdict(list)
 for i in show:
     for n in set(B[i]['e']): nd[n].append(i)
@@ -237,19 +239,25 @@ def norm(s):
     w=[SUF.get(x,x) for x in re.sub(r"[^a-z0-9 ]",'',s).split()]
     return ' '.join(w[1:] if w and re.match(r'\d',w[0]) else w)
 cur=json.load(open(f'{HERE}/curated_businesses.json')); byid={r['id']:(r,g) for r,g in zip(pl,pg) if r['id'] in cur}
-stre=np.array([i for i in show if B[i]['n'] and B[i]['c'] not in FOOT|{'steps'}]); ST=STRtree([B[i]['g'] for i in stre]); biz=[]; far=[]
+stre=np.array([i for i in show if B[i]['n'] and B[i]['c'] not in FOOT|{'steps'}]); ST=STRtree([B[i]['g'] for i in stre]); biz=[]; far=[]; SG=collections.defaultdict(list)
+for i in stre: SG[norm(B[i]['n'])].append(B[i]['g'])
+SG={k:shapely.MultiLineString(v) for k,v in SG.items()}
 CHAIN=re.compile(r"ups store|fedex|staples|postnet|sir speedy|minuteman|alphagraphics|allegra|dhl|abc imaging|arc document|anton's|lapels|dependable|sarni",re.I)
 for k,m in cur.items():
     if k not in byid: print('gone from release:',m['name']); continue
-    r,g=byid[k]; a=(r['addresses'] or [{}])[0]; ad=a.get('freeform') or ''; want=norm(ad)
+    r,g=byid[k]; g=xy(shapely.Point(m['at'])) if 'at' in m else g   # 'at': hand-corrected position
+    a=(r['addresses'] or [{}])[0]; ad=a.get('freeform') or ''; want=norm(ad)
     near=stre[ST.query(g,predicate='dwithin',distance=160)]; same=[i for i in near if want and norm(B[i]['n'])==want]
     if same: i=min(same,key=lambda i:B[i]['g'].distance(g))
     elif len(near): i=min(near,key=lambda i:B[i]['g'].distance(g))
     else: far.append(m['name']); continue
+    # the address names a street that exists, but well away from the pin: don't trust the position
+    off=not same and want in SG and SG[want].distance(g)>300
+    if off: print('pin far from its address:',m['name'],'|',ad)
     src={s['dataset'] for s in r['sources']}-{'Overture','Overture-signals'}
     ad=re.sub(r'\s+',' ',ad.title() if ad.isupper() else ad).strip(); ad=re.sub(r"(\d)(St|Nd|Rd|Th)\b",lambda z:z[1]+z[2].lower(),ad)
     biz.append(dict(n=m['name'],c=m['cats'],a=ad,h=hoodof(g),p=c2(g.x,g.y),t=round(float(pct[i]),1),s=B[i]['n'],ph=(r['phones'] or [''])[0],w=(r['websites'] or [''])[0],
-      ch=int(bool(CHAIN.search(m['name']))),v=int(r['operating_status']!='open' and r['confidence']<.8 or src=={'BrightQuery'} or r['confidence']<.6 or not ad),m=int(bool(same))))
+      ch=int(bool(CHAIN.search(m['name']))),v=int(off or r['operating_status']!='open' and r['confidence']<.8 or src=={'BrightQuery'} or r['confidence']<.6 or not ad),m=int(bool(same))))
 log(len(biz),'businesses; street matched by address',sum(b['m'] for b in biz),'| dropped, no street nearby:',far)
 for b in biz: b.pop('m')
 
@@ -269,5 +277,5 @@ for kind,rows in(('w',wr),('g',[r for r in load('land_use',['geometry','subtype'
         if p.geom_type=='Polygon' and p.area>4000: base.append([kind,[[v for q in enc(r,0) for v in q] for r in [p.exterior,*[h for h in p.interiors if shapely.Polygon(h).area>4000]]]])
 base+= [['b',[[v for q in enc(r,0) for v in q] for r in [p.simplify(12).exterior]]] for p in shapely.get_parts(BOS) if p.area>2e4]
 dump('basemap.json',base)
-lab=[['h',n,*c2(*g.representative_point().coords[0])] for n,g in hoods]+[['t',n.replace(' Station','') if n not in('South Station','North Station') else n,*c2(*p)] for n,p in st.items() if BOS.contains(shapely.Point(p))]
+lab=[['h',n,*c2(*g.representative_point().coords[0])] for n,g in hoods]+[['t',n.replace(' Station','') if n not in('South Station','North Station') else n,*c2(*p)] for n,p in {**st,**lt}.items() if n and BOS.contains(shapely.Point(p))]
 dump('labels.json',lab); log('done')
