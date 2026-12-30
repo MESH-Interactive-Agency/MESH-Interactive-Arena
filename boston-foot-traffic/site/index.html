@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Boston foot traffic map</title>
+<meta name="claude:search" content="A zoomable street map of Boston with every street coloured by estimated foot traffic: red heavy, yellow moderate, green light. Pins show copy shops, dry cleaners, laundries, tailors and shipping stores. Filter by service and neighborhood, see which shops sit on busy streets, and copy a ranked call list of quieter-street competitors. Also known as a pedestrian heat map or sales prospecting map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17191d);--ink:light-dark(#14171c,#f1f2f4);--mute:light-dark(#5a606b,#a5abb6);--line:light-dark(#e2e4e8,#30343b);--soft:light-dark(#f2f3f5,#23262c);
+--land:light-dark(#f6f4ef,#202329);--out:light-dark(#e9e6df,#191b1f);--water:light-dark(#a9d3ee,#12304a);--park:light-dark(#d5e8c8,#24382a);--case:light-dark(#fff,#0f1114);
+--hi:light-dark(#d9261c,#ff5147);--mid:light-dark(#f5b301,#f2b21b);--lo:light-dark(#5cb865,#3f8f4c);
+--copy:light-dark(#1d2433,#e8ebf2);--dry:light-dark(#0b62e0,#5b9dff);--laundry:light-dark(#7b34e0,#b088ff);--tailor:light-dark(#d1217f,#ff74bb);--ship:light-dark(#00808f,#3cc8d6);--on:light-dark(#fff,#14171c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Schibsted Grotesk",system-ui,sans-serif;display:grid;grid-template-columns:minmax(340px,400px) minmax(0,1fr);overflow:hidden}
+aside>*{flex:none}aside{display:flex;flex-direction:column;height:100%;min-height:0;border-right:1px solid var(--line)}
+header{padding:16px 16px 10px}h1{font-size:24px;line-height:1.1;font-weight:800;margin:0 0 4px;letter-spacing:-.01em}
+header p{margin:0;color:var(--mute);font-size:14px}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--dry);outline-offset:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+.chip{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:18px;background:none;font-size:14px}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c)}.chip[aria-pressed=false]{color:var(--mute)}.chip[aria-pressed=false] i{background:none;box-shadow:inset 0 0 0 2px var(--mute)}
+.chip[aria-pressed=true]{background:var(--soft);border-color:var(--mute)}
+nav{display:flex;border-bottom:1px solid var(--line);padding:0 10px}
+nav button{flex:1;border:0;background:none;min-height:44px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;font-size:14px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px}
+.f input[type=search],.f select{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.f label{display:flex;align-items:center;gap:7px;font-size:14px;min-height:32px}.f label input{width:18px;height:18px;margin:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px 8px;font-size:14px;color:var(--mute)}
+.btn{min-height:36px;padding:0 13px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;flex:none}
+aside #list{flex:1;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+#list li{border-bottom:1px solid var(--line);padding:11px 16px;position:relative;cursor:pointer}
+#list li:hover{background:var(--soft)}#list li.on{background:var(--soft);box-shadow:inset 0 0 0 2px var(--ink)}
+#list b{border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:15.5px;line-height:1.25}
+.top{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.top button{border:0;background:none;padding:0;text-align:left;font-weight:600;font-size:15.5px;line-height:1.25}
+.tier{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}.tier::before{content:"";width:18px;height:5px;border-radius:3px;background:var(--t)}
+.sub{color:var(--mute);font-size:14px}.why{font-size:14px;margin-top:3px}.ct{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-top:3px}
+a{color:var(--dry)}.warn{color:var(--mute);font-style:italic}
+.empty{padding:26px 16px;color:var(--mute)}
+main{position:relative;height:100%;overflow:hidden;background:var(--out)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas.drag{cursor:grabbing}canvas.hit{cursor:pointer}
+.zoom{position:absolute;right:12px;top:12px;display:grid;border-radius:10px;overflow:hidden;box-shadow:0 1px 6px #0003}
+.zoom button{width:44px;height:44px;border:0;background:var(--bg);font-size:22px;line-height:1}.zoom button+button{border-top:1px solid var(--line)}
+.legend{position:absolute;left:12px;bottom:12px;background:var(--bg);border-radius:10px;box-shadow:0 1px 6px #0003;padding:8px 12px;font-size:13.5px;display:flex;flex-wrap:wrap;gap:4px 14px;max-width:calc(100% - 24px)}
+.legend span{display:flex;align-items:center;gap:6px}.legend span::before{content:"";width:22px;height:var(--h);border-radius:4px;background:var(--t)}
+.legend button{border:0;background:none;padding:0;text-decoration:underline;font-size:13.5px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:7px;padding:5px 9px;font-size:13.5px;max-width:240px;display:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--out);color:var(--mute)}
+dialog{max-width:620px;width:calc(100% - 32px);border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px 24px;max-height:86%;overflow:auto}
+dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px;font-size:22px}dialog h3{margin:16px 0 4px;font-size:16px}dialog p,dialog ul{margin:0 0 8px}dialog ul{padding-left:20px}
+@media(max-width:899px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:46% minmax(0,54%)}main{grid-row:1}aside{border:0;border-top:1px solid var(--line)}
+header{padding:9px 16px 7px}h1{font-size:19px;margin:0}header p{display:none}.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.chip{flex:none}.f{padding:8px 16px 4px}aside{overflow-y:auto}aside #list{flex:none;overflow:visible}}
+@media(max-width:899px) and (max-height:700px){header{display:none}.chips{padding-top:8px}}
+</style></head><body>
+<aside>
+<header><h1>Boston foot traffic</h1><p>Estimated from transit use, homes, jobs and shops. Not a live count.</p></header>
+<div class="chips" id="chips" role="group" aria-label="Services shown"></div>
+<nav role="tablist"><button role="tab" data-v="call">Call list</button><button role="tab" data-v="prime">Prime spots</button><button role="tab" data-v="corner">Busy corners</button></nav>
+<div class="f"><input type="search" id="q" placeholder="Name or street" aria-label="Search name or street"><select id="hood" aria-label="Neighborhood"><option value="">All neighborhoods</option></select>
+<label class="biz"><input type="checkbox" id="chain" checked>Hide chains</label><select id="sort" class="biz" aria-label="Sort"><option value="best">Best to call first</option><option value="low">Quietest street first</option><option value="az">Name A to Z</option></select></div>
+<div class="bar"><span id="count" aria-live="polite"></span><button class="btn" id="copy">Copy for spreadsheet</button></div>
+<ul id="list"></ul>
+</aside>
+<main><canvas id="map" tabindex="0" aria-label="Map of Boston streets coloured by estimated foot traffic. Arrow keys move, plus and minus zoom."></canvas>
+<div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">&minus;</button><button id="home" aria-label="Show downtown" style="font-size:18px">&#8962;</button></div>
+<div class="legend"><span style="--t:var(--hi);--h:7px">Heavy</span><span style="--t:var(--mid);--h:5px">Moderate</span><span style="--t:var(--lo);--h:3px">Light</span><button id="how">How it's estimated</button></div>
+<div id="tip"></div><div id="load">Loading streets</div></main>
+<dialog id="dlg"><h2>How foot traffic is estimated</h2>
+<p>Nobody publishes foot counts for every Boston street, so this is a model. It creates daily walking trips from each place people start, sends them to nearby destinations by the shortest walk, and adds up the trips passing over each block.</p>
+<h3>What stands in for people</h3><ul><li><b>Subway gates:</b> average weekday entries per station, October 2025 to September 2026 (MBTA figures, compiled by WorldRankd).</li><li><b>Commuter rail:</b> 2024 daily boardings at the main in-city stations.</li><li><b>Bus and street-level trolley stops:</b> mapped stops with a flat assumed ridership, since per-stop counts weren't available.</li><li><b>Homes, jobs and campuses:</b> building footprints and heights.</li><li><b>Shops, food and venues:</b> about 90,000 Boston-area listings, weighted by typical visits.</li></ul>
+<h3>What the colors mean</h3><p>Red is the busiest 5% of Boston street length, yellow the next 13%, green the rest. The score is a street's rank against other Boston streets, not a number of people.</p>
+<h3>How far to trust it</h3><p>Halving or doubling any one input kept at least 93% of red streets red, and no shop moved from red to green. It has not been checked against real street counts. Events, seasons, time of day and indoor routes such as the Prudential Center are not modelled.</p>
+<h3>About the shops</h3><p>Listings were filtered by hand from public directories. "Confirm first" marks one that a single or weaker source supports; use its Google Maps link to see if it's open. Laundry covers laundromats and wash-and-fold; the data doesn't say which offer drop-off, so ask.</p>
+<p class="sub">Streets, buildings and places: Overture Maps Foundation, December 2026 release, including &copy; OpenStreetMap contributors.</p>
+<button class="btn" id="close">Close</button></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),css=getComputedStyle(document.documentElement),mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const CATS={copy:'Copy & print',dry:'Dry cleaners',laundry:'Laundry',tailor:'Tailor & shoe repair',ship:'Ship & mail'},LET={copy:'C',dry:'D',laundry:'L',tailor:'T',ship:'S'};
+const tier=t=>t>=95?2:t>=82?1:0,TN=['Light','Moderate','Heavy'],TV=['--lo','--mid','--hi'];
+const KX=Math.cos(42.32*Math.PI/180),X=l=>(l+71.08)*KX*111320,Y=l=>-(l-42.32)*111132,mi=m=>(m/1609.34).toFixed(1);
+let S={view:'call',cats:['copy','dry','laundry','tailor','ship'],q:'',hood:'',chain:true,sort:'best',cam:null,sel:null},streets=[],biz=[],corners=[],base=[],labels=[],rows=[],ready=false;
+const cv=$('map'),cx=cv.getContext('2d');let W=0,H=0,D=1,cam={x:X(-71.066),y:Y(42.3535),z:.17},col={},raf=0,hover=null;
+/* colours resolve through a probe so light-dark() works on canvas */
+const probe=mk('i');probe.style.display='none';document.body.append(probe);
+function colors(){for(const k of['land','out','water','park','case','hi','mid','lo','copy','dry','laundry','tailor','ship','on','ink','mute','bg']){probe.style.color=`var(--${k})`;col[k]=getComputedStyle(probe).color}draw()}
+const draw=()=>{if(!raf)raf=requestAnimationFrame(paint)},px=x=>(x-cam.x)*cam.z+W/2,py=y=>(y-cam.y)*cam.z+H/2;
+function trace(a){for(let i=0;i<a.length;i+=2){const x=px(a[i]),y=py(a[i+1]);i?cx.lineTo(x,y):cx.moveTo(x,y)}}
+function halo(t,x,y,f,c,w=3){cx.font=f;cx.lineWidth=w;cx.strokeStyle=col.case;cx.strokeText(t,x,y);cx.fillStyle=c;cx.fillText(t,x,y)}
+const F='"Schibsted Grotesk",system-ui,sans-serif';
+function paint(){raf=0;if(!ready||!W)return;const z=cam.z;cx.setTransform(D,0,0,D,0,0);cx.fillStyle=col.out;cx.fillRect(0,0,W,H);cx.lineJoin=cx.lineCap='round';cx.textAlign='center';cx.textBaseline='middle';
+ for(const[k,c]of[['b','land'],['g','park'],['w','water']]){cx.beginPath();for(const p of base)if(p[0]===k)for(const r of p[1]){trace(r);cx.closePath()}cx.fillStyle=col[c];cx.fill('evenodd')}
+ const x0=cam.x-W/2/z,x1=cam.x+W/2/z,y0=cam.y-H/2/z,y1=cam.y+H/2/z,vis=streets.filter(s=>s.x0<x1&&s.x1>x0&&s.y0<y1&&s.y1>y0);
+ const g=Math.min(3.2,Math.max(.55,Math.pow(z/.12,.62)));
+ for(const t of[0,1,2]){const w=[1.1,2,3][t]*g,set=vis.filter(s=>s.t===t&&(z>.05||s.r<5));if(z>.25){cx.beginPath();for(const s of set)trace(s.a);cx.lineWidth=w+2;cx.strokeStyle=col.case;cx.stroke()}
+  cx.beginPath();for(const s of set)trace(s.a);cx.lineWidth=w;cx.strokeStyle=col[['lo','mid','hi'][t]];cx.globalAlpha=t||z>.2?1:.75;cx.stroke();cx.globalAlpha=1}
+ const box=[],free=(x,y,w,h)=>{if(x<-w||y<-h||x>W+w||y>H+h||box.some(b=>Math.abs(b[0]-x)<(b[2]+w)/2&&Math.abs(b[1]-y)<(b[3]+h)/2))return false;box.push([x,y,w,h]);return true};
+ const pins=shown(),sel=S.sel!=null&&biz[S.sel];
+ if(sel&&sel.up){cx.setLineDash([6,5]);cx.lineWidth=2.5;cx.strokeStyle=col.ink;cx.beginPath();trace([sel.x,sel.y,sel.up.x,sel.up.y]);cx.stroke();cx.setLineDash([])}
+ const R=z<.09?4:z<.3?6.5:z<.8?9:11;
+ if(S.view==='corner')for(const c of rows)free(px(c.x),py(c.y),24,24);else for(const b of pins)free(px(b.x),py(b.y),R*1.6,R*1.6);
+ for(const l of labels)if(l[0]==='t'&&z>.12){const x=px(l.x),y=py(l.y);if(!free(x,y,16,16))continue;cx.fillStyle=col.bg;cx.beginPath();cx.arc(x,y,7.5,0,7);cx.fill();cx.lineWidth=1.5;cx.strokeStyle=col.ink;cx.stroke();cx.fillStyle=col.ink;cx.font=`800 10px ${F}`;cx.fillText('T',x,y+.5);
+  if(z>.28){cx.font=`600 12px ${F}`;const w=cx.measureText(l[1]).width;if(free(x,y+16,w,13))halo(l[1],x,y+16,`600 12px ${F}`,col.ink)}}
+ if(z<.55)for(const l of labels)if(l[0]==='h'){const f=`800 ${z<.05?12:14}px ${F}`;cx.font=f;const w=cx.measureText(l[1]).width+10,x=px(l.x),y=py(l.y);if(free(x,y,w,18))halo(l[1],x,y,f,col.ink,4)}
+ if(z>.3){const seen={};cx.font=`500 12px ${F}`;for(const s of[...vis].sort((a,b)=>b.p-a.p)){if(!s.n||(z<.6&&s.r>3&&s.t<2))continue;const w=(s.w??=cx.measureText(s.n).width);if(s.len*z<w*.8)continue;const x=px(s.mx),y=py(s.my),k=seen[s.n]||(seen[s.n]=[]);
+  if(k.some(q=>Math.hypot(q[0]-x,q[1]-y)<260))continue;const c=Math.abs(Math.cos(s.an)),d=Math.abs(Math.sin(s.an));if(!free(x,y,w*c+13*d,w*d+13*c))continue;k.push([x,y]);cx.save();cx.translate(x,y);cx.rotate(s.an);halo(s.n,0,0,`500 12px ${F}`,col.ink,3.5);cx.restore()}}
+ if(S.view==='corner')for(const c of[...rows].reverse()){const x=px(c.x),y=py(c.y);cx.fillStyle=c===S.cor?col.ink:col.hi;cx.beginPath();cx.arc(x,y,12,0,7);cx.fill();cx.lineWidth=2;cx.strokeStyle=col.case;cx.stroke();cx.fillStyle=c===S.cor?col.bg:'#fff';cx.font=`800 11px ${F}`;cx.fillText(c.r,x,y+.5)}
+ else for(const b of[...pins].sort((a,b)=>(a===sel)-(b===sel)||(b.t-a.t)*0)){const x=px(b.x),y=py(b.y),c=b.c.find(k=>S.cats.includes(k))||b.c[0],r=b===sel?R+4:R;if(x<-20||y<-20||x>W+20||y>H+20)continue;
+  cx.globalAlpha=b.in||b===sel||sel&&sel.up===b?1:.35;cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=col[c];cx.fill();cx.lineWidth=b===sel?3:1.5;cx.strokeStyle=col.case;cx.stroke();if(r>=9){cx.fillStyle=col.on;cx.font=`800 ${r}px ${F}`;cx.fillText(LET[c],x,y+.5)}cx.globalAlpha=1}
+ if(sel){const x=px(sel.x),y=py(sel.y);halo(sel.n,x,y-R-15,`800 14px ${F}`,col.ink,4);if(sel.up)halo(sel.up.n,px(sel.up.x),py(sel.up.y)-R-12,`600 13px ${F}`,col.ink,4)}
+}
+const has=b=>b.c.some(k=>S.cats.includes(k)),hit=(o,s)=>!S.q||s.toLowerCase().includes(S.q.toLowerCase());
+const shown=()=>{const inn=new Set(S.view==='corner'?[]:rows);return biz.filter(b=>{b.in=inn.has(b);return b.in||has(b)&&!(S.hood&&b.h!==S.hood)&&!S.q||b.i===S.sel||S.sel!=null&&biz[S.sel].up===b})};
+/* the busy-street rival to mention on a call: same main service, red street, different company, closest */
+function rivals(){const key=n=>n.toLowerCase().replace(/^the /,'').split(/[^a-z0-9&]+/)[0];for(const b of biz){if(b.T===2)continue;let best=1e9;for(const o of biz)if(o.T===2&&o.c.includes(b.c[0])&&key(o.n)!==key(b.n)){const d=Math.hypot(o.x-b.x,o.y-b.y);if(d<best){best=d;b.up=o;b.d=d}}b.score=b.up?(b.up.t-b.t+8)*Math.exp(-best/1600)*(b.v?.6:1)*(b.ph?1:.6):0}}
+const phone=p=>{const d=p.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:p};
+const gm=b=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([b.n,b.a,b.h,'Boston MA'].filter(Boolean).join(', '));
+const site=w=>{try{const u=new URL(/^https?:/i.test(w)?w:'https://'+w);return/^https?:$/.test(u.protocol)?u:null}catch{return null}};
+function pick(){const s=S.sort,az=(a,b)=>a.n.localeCompare(b.n);
+ if(S.view==='corner')return corners.filter(c=>(!S.hood||c.h===S.hood)&&hit(c,c.s.join(' ')));
+ const r=biz.filter(b=>has(b)&&(!S.hood||b.h===S.hood)&&!(S.chain&&b.ch)&&(S.view==='call'?b.T<2:b.T===2)&&hit(b,b.n+' '+b.a+' '+b.s));
+ return r.sort(s==='az'?az:s==='low'?(a,b)=>a.t-b.t:S.view==='call'?(a,b)=>b.score-a.score:(a,b)=>b.t-a.t)}
+function list(){rows=pick();const L=$('list'),cor=S.view==='corner';L.replaceChildren();document.querySelectorAll('.biz').forEach(e=>e.style.display=cor?'none':'');
+ $('sort').options[0].text=S.view==='call'?'Best to call first':'Busiest street first';document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===S.view));
+ $('count').textContent=cor?`${rows.length} busy intersections, busiest first`:`${rows.length} ${S.view==='call'?'on quieter streets':'on heavy streets'}`;
+ for(const b of rows){const li=mk('li'),top=mk('div','top'),bt=mk('button','',cor?`${b.r}. ${b.s.join(' & ')}`:b.n);top.append(bt);li.append(top);
+  if(cor)li.append(mk('div','sub',b.h));else{const t=mk('span','tier',TN[b.T]);t.style.setProperty('--t',`var(${TV[b.T]})`);t.title=`Busier than ${Math.floor(b.t)}% of Boston streets`;top.append(t);
+   li.append(mk('div','sub',[b.c.map(k=>CATS[k]).join(', '),b.a,b.h].filter(Boolean).join(' · ')));
+   if(S.view==='call'&&b.up)li.append(mk('div','why',`${b.d<160?'Under 0.1':mi(b.d)} mi from ${b.up.n} on busy ${b.up.s}`));
+   const ct=mk('div','ct');if(b.ph){const a=mk('a','',phone(b.ph));a.href='tel:'+b.ph.replace(/[^\d+]/g,'');ct.append(a)}const u=b.w&&site(b.w);if(u){const a=mk('a','','Website');a.href=u.href;a.target='_blank';a.rel='noopener';ct.append(a)}{const a=mk('a','','Check on Google Maps');a.href=gm(b);a.target='_blank';a.rel='noopener';ct.append(a)}if(b.v)ct.append(mk('span','warn','Confirm first'));li.append(ct);
+   if(b.i===S.sel)li.classList.add('on')}
+  b.li=li;li.onclick=e=>{if(!e.target.closest('a'))choose(b,1)};L.append(li)}
+ if(!rows.length)L.append(mk('li','empty','Nothing matches. Turn on more services, clear the search or pick another neighborhood.'));draw()}
+function choose(b,fly){for(const e of document.querySelectorAll('#list .on'))e.classList.remove('on');if(!b){S.sel=null;S.cor=null;return draw()}
+ if(b.r){S.cor=b;S.sel=null}else{S.sel=b.i;S.cor=null}if(b.li?.isConnected){b.li.classList.add('on');if(!fly)b.li.scrollIntoView({block:'nearest'})}
+ if(fly){const u=b.up,z=u?Math.min(.9,.6*Math.min(W,H)/Math.max(b.d,250)):Math.max(cam.z,.6);go(u?(b.x+u.x)/2:b.x,u?(b.y+u.y)/2:b.y,z)}draw()}
+let anim=0;function go(x,y,z){cancelAnimationFrame(anim);const a={...cam},t0=performance.now(),T=matchMedia('(prefers-reduced-motion:reduce)').matches?1:450;(function f(){const k=Math.min(1,(performance.now()-t0)/T),e=1-(1-k)**3;cam={x:a.x+(x-a.x)*e,y:a.y+(y-a.y)*e,z:a.z*(z/a.z)**e};draw();if(k<1)anim=requestAnimationFrame(f)})()}
+function zoom(k,mx=W/2,my=H/2){cancelAnimationFrame(anim);const z=Math.min(3,Math.max(.018,cam.z*k)),wx=cam.x+(mx-W/2)/cam.z,wy=cam.y+(my-H/2)/cam.z;cam={x:wx-(mx-W/2)/z,y:wy-(my-H/2)/z,z};draw()}
+const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function find(x,y){let b=null,d=15;for(const o of S.view==='corner'?rows:shown()){const q=Math.hypot(px(o.x)-x,py(o.y)-y);if(q<d){d=q;b=o}}return b}
+function street(x,y){const wx=cam.x+(x-W/2)/cam.z,wy=cam.y+(y-H/2)/cam.z,m=8/cam.z;let b=null,d=m;for(const s of streets){if(s.x0-m>wx||s.x1+m<wx||s.y0-m>wy||s.y1+m<wy)continue;for(let i=0;i+3<s.a.length;i+=2){const ax=s.a[i],ay=s.a[i+1],vx=s.a[i+2]-ax,vy=s.a[i+3]-ay,t=Math.max(0,Math.min(1,((wx-ax)*vx+(wy-ay)*vy)/(vx*vx+vy*vy||1))),q=Math.hypot(ax+vx*t-wx,ay+vy*t-wy);if(q<d){d=q;b=s}}}return b}
+function tip(x,y){const o=find(x,y),s=!o&&street(x,y),T=$('tip');cv.classList.toggle('hit',!!o);if(!o&&!s){T.style.display='none';return}
+ T.textContent=o?(o.r?`${o.s.join(' & ')}`:`${o.n} · ${TN[o.T]} foot traffic`):`${s.n||'Footpath'} · ${TN[s.t]}, busier than ${Math.floor(s.p)}% of streets`;T.style.display='block';T.style.left=Math.max(4,Math.min(x+14,W-T.offsetWidth-4))+'px';T.style.top=(y>60?y-T.offsetHeight-10:y+18)+'px'}
+const P=new Map();let moved=0,pin=0;
+cv.onpointerdown=e=>{cancelAnimationFrame(anim);cv.setPointerCapture(e.pointerId);P.set(e.pointerId,at(e));if(P.size===1)moved=0;pin=0;cv.classList.add('drag');$('tip').style.display='none'};
+cv.onpointermove=e=>{const p=at(e),o=P.get(e.pointerId);if(!o){if(e.pointerType==='mouse')tip(...p);return}P.set(e.pointerId,p);
+ if(P.size===1){cam.x-=(p[0]-o[0])/cam.z;cam.y-=(p[1]-o[1])/cam.z;moved+=Math.abs(p[0]-o[0])+Math.abs(p[1]-o[1]);draw()}
+ else{moved=99;const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin)zoom(d/pin,(a[0]+b[0])/2,(a[1]+b[1])/2);pin=d}};
+const up=e=>{if(!P.delete(e.pointerId))return;pin=0;if(!P.size)cv.classList.remove('drag');if(e.type==='pointerup'&&moved<6){const p=at(e);choose(find(...p));tip(...p)}};
+cv.onpointerup=cv.onpointercancel=up;cv.onpointerleave=()=>$('tip').style.display='none';
+cv.addEventListener('wheel',e=>{e.preventDefault();$('tip').style.display='none';zoom(Math.exp(-e.deltaY*(e.deltaMode?.05:e.ctrlKey?.01:.0022)),...at(e))},{passive:false});
+cv.ondblclick=e=>zoom(2,...at(e));
+cv.onkeydown=e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(k){cam.x+=k[0]*80/cam.z;cam.y+=k[1]*80/cam.z;draw()}else if('+='.includes(e.key))zoom(1.4);else if(e.key==='-')zoom(1/1.4);else return;e.preventDefault()};
+$('in').onclick=()=>zoom(1.6);$('out').onclick=()=>zoom(1/1.6);$('home').onclick=()=>go(X(-71.066),Y(42.3535),.17);
+for(const k in CATS){const b=mk('button','chip');b.id='cat-'+k;b.style.setProperty('--c',`var(--${k})`);b.append(mk('i'),CATS[k]);b.onclick=()=>{S.cats=S.cats.includes(k)?S.cats.filter(c=>c!==k):[...S.cats,k];b.setAttribute('aria-pressed',S.cats.includes(k));list()};$('chips').append(b)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;S.sel=null;S.cor=null;list();$('list').scrollTop=0});
+$('q').oninput=e=>{S.q=e.target.value.trim();list()};$('sort').onchange=e=>{S.sort=e.target.value;list()};$('chain').onchange=e=>{S.chain=e.target.checked;list()};
+$('hood').onchange=e=>{S.hood=e.target.value;list();const l=labels.find(l=>l[0]==='h'&&l[1]===S.hood);if(l){const r=rows.length?rows:[l],a=r.map(b=>b.x),c=r.map(b=>b.y),x0=Math.min(...a),x1=Math.max(...a),y0=Math.min(...c),y1=Math.max(...c);go((x0+x1)/2,(y0+y1)/2,Math.min(.45,.8*W/Math.max(x1-x0,1),.8*H/Math.max(y1-y0,1)))}};
+$('how').onclick=()=>$('dlg').showModal();$('close').onclick=()=>$('dlg').close();
+$('copy').onclick=async()=>{const cor=S.view==='corner',cl=v=>{v=String(v??'').replace(/[\t\r\n]+/g,' ');return/^[=@-]/.test(v)?"'"+v:v},T=cor?[['Rank','Intersection','Neighborhood'],...rows.map(c=>[c.r,c.s.join(' & '),c.h])]:[['Business','Service','Address','Neighborhood','Phone','Website','Foot traffic','Busier than % of streets','Nearest busy-street competitor','Competitor address','Miles away','Confirm first','Google Maps'],...rows.map(b=>[b.n,b.c.map(k=>CATS[k]).join(', '),b.a,b.h,b.ph&&phone(b.ph),b.w,TN[b.T],Math.floor(b.t),b.up?.n,b.up?.a,b.up&&mi(b.d),b.v?'Yes':'',gm(b)])];
+ const s=T.map(r=>r.map(cl).join('\t')).join('\n'),b=$('copy');try{await navigator.clipboard.writeText(s);b.textContent=`Copied ${rows.length} rows`}catch{const t=mk('textarea');t.value=s;document.body.append(t);t.select();b.textContent=document.execCommand('copy')?`Copied ${rows.length} rows`:'Copy was blocked';t.remove()}setTimeout(()=>b.textContent='Copy for spreadsheet',2500)};
+const size=()=>{const r=cv.getBoundingClientRect();W=r.width;H=r.height;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;draw()},ro=new ResizeObserver(size);ro.observe(cv);
+const mo=new MutationObserver(colors);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style','class']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
+const conv=a=>{const r=new Float32Array(a.length);for(let i=0;i<a.length;i+=2){r[i]=X(a[i]);r[i+1]=Y(a[i+1])}return r};
+let got=0;const get=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f);const rd=r.body.getReader(),ch=[];for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('load').textContent=`Loading streets: ${(got/1e6).toFixed(1)} MB`}return JSON.parse(await new Blob(ch).text())};
+async function start(d){if(d&&d.S){S={...S,...d.S,cor:null};if(d.cam)cam=d.cam}
+ for(const k in CATS)$('cat-'+k).setAttribute('aria-pressed',S.cats.includes(k));$('q').value=S.q;$('chain').checked=S.chain;$('sort').value=S.sort;
+ try{const[a,b,c,e,f]=await Promise.all(['streets','businesses','intersections','basemap','labels'].map(n=>get(n+'.json')));
+  streets=a.map(([p,r,n,g])=>{const q=conv(g),s={p,r,n,a:q,t:tier(p),x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,len:0};let L=0,m=0;for(let i=0;i<q.length;i+=2){s.x0=Math.min(s.x0,q[i]);s.x1=Math.max(s.x1,q[i]);s.y0=Math.min(s.y0,q[i+1]);s.y1=Math.max(s.y1,q[i+1]);if(i){const l=Math.hypot(q[i]-q[i-2],q[i+1]-q[i-1]);L+=l;if(l>m){m=l;s.mx=(q[i]+q[i-2])/2;s.my=(q[i+1]+q[i-1])/2;let an=Math.atan2(q[i+1]-q[i-1],q[i]-q[i-2]);if(an>Math.PI/2)an-=Math.PI;if(an<=-Math.PI/2)an+=Math.PI;s.an=an}}}s.len=L;return s});
+  biz=b.map((o,i)=>({...o,i,x:X(o.p[0]),y:Y(o.p[1]),T:tier(o.t)}));corners=c.map(o=>({...o,x:X(o.p[0]),y:Y(o.p[1])}));base=e.map(([k,r])=>[k,r.map(conv)]);labels=f.map(l=>Object.assign(l,{x:X(l[2]),y:Y(l[3])}));
+  rivals();if(S.sel>=biz.length)S.sel=null;for(const h of[...new Set(biz.map(b=>b.h).concat(corners.map(c=>c.h)))].sort()){const o=mk('option','',h);o.value=h;$('hood').append(o)}$('hood').value=S.hood;ready=true;$('load').remove();list();document.fonts?.ready.then(()=>{for(const s of streets)s.w=undefined;draw()})
+ }catch(x){$('load').textContent='The map data did not load. Refresh the page to try again.';console.error(x)}}
+colors();const hot=window.claude?.hot;hot?.snapshot?.(()=>({S:{...S,cor:null},cam}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
